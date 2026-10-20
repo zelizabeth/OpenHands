@@ -1,0 +1,109 @@
+data:
+    modality: "pose"
+    train_pipeline:
+        dataset:
+            _target_: openhands.datasets.isolated.WLASLDataset
+            split_file: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/openhands/datasets/assets/wlasl_metadata/splits/asl2000.json
+            root_dir: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/data/wlasl_poses_pickle
+            splits: "train"
+            modality: "pose"
+
+        transforms:
+            - PoseSelect:
+                preset: mediapipe_holistic_minimal_27
+            # - PoseTemporalSubsample:
+            #       num_frames: 32
+            - CenterAndScaleNormalize:
+                reference_points_preset: shoulder_mediapipe_holistic_minimal_27
+            - ShearTransform:
+                shear_std: 0.1
+            - RotatationTransform:
+                rotation_std: 0.1
+            # - ScaleTransform:
+            #     scale_std: 0.2
+
+        dataloader:
+            _target_: torch.utils.data.DataLoader
+            batch_size: 16
+            shuffle: true
+            num_workers: 0
+            pin_memory: false
+            drop_last: true
+
+    valid_pipeline:
+        dataset:
+            _target_: openhands.datasets.isolated.WLASLDataset
+            split_file: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/openhands/datasets/assets/wlasl_metadata/splits/asl2000.json
+            root_dir: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/data/wlasl_poses_pickle
+            splits: "test"
+            modality: "pose"
+
+        transforms:
+            - PoseSelect:
+                preset: mediapipe_holistic_minimal_27
+            # - PoseTemporalSubsample:
+            #       num_frames: 32
+            - CenterAndScaleNormalize:
+                reference_points_preset: shoulder_mediapipe_holistic_minimal_27
+
+        dataloader:
+            _target_: torch.utils.data.DataLoader
+            batch_size: 64
+            shuffle: false
+            num_workers: 0
+            pin_memory: false
+            drop_last: false
+
+model:
+    encoder:
+        type: pose-flattener
+        params:
+            num_points: 27
+    decoder:
+        type: rnn
+        params:
+            rnn_type: LSTM
+            hidden_size: 128
+            num_layers: 4
+            bidirectional: true
+            use_attention: true
+
+optim:
+    loss: 'CrossEntropyLoss'
+    optimizer:
+        name: Adam
+        params:
+            lr: 5e-3
+
+    scheduler:
+        name: CosineAnnealingLR
+        params:
+            last_epoch: -1
+            T_max: 10
+
+trainer:
+    gpus: 0            # set to 1 only with an NVIDIA GPU + CUDA build of torch
+    max_epochs: 100    # ~5 min per epoch on CPU; use 2 for a smoke test
+    # To resume an interrupted run, uncomment and use the full path to a .ckpt:
+    # resume_from_checkpoint: "C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/slr_experiments/WLASL2000/LSTM/experiments/wlasl2000/lstm/<checkpoint>.ckpt"
+
+exp_manager:
+    create_tensorboard_logger: true
+    create_wandb_logger: false
+    wandb_logger_kwargs:
+        name: null
+        project: null
+
+    create_checkpoint_callback: true
+    checkpoint_callback_params:
+        monitor: "val_acc"
+        mode: "max"
+        save_top_k: 3
+        dirpath: "experiments/wlasl2000/lstm/"
+
+    early_stopping_callback: true
+    early_stopping_params:
+        monitor: "val_acc"
+        patience: 30
+        verbose: true
+        mode: "max"

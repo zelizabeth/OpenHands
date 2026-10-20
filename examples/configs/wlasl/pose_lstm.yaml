@@ -3,8 +3,8 @@ data:
     train_pipeline:
         dataset:
             _target_: openhands.datasets.isolated.WLASLDataset
-            split_file: /home/gokulnc/data-disk/datasets/American/WLASL2000/splits/asl2000.json
-            root_dir: /home/gokulnc/data-disk/datasets/American/WLASL2000/poses_pickle
+            split_file: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/openhands/datasets/assets/wlasl_metadata/splits/asl2000.json
+            root_dir: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/data/wlasl_poses_pickle
             splits: "train"
             modality: "pose"
 
@@ -26,15 +26,15 @@ data:
             _target_: torch.utils.data.DataLoader
             batch_size: 16
             shuffle: true
-            num_workers: 1
+            num_workers: 0
             pin_memory: true
             drop_last: true
 
     valid_pipeline:
         dataset:
             _target_: openhands.datasets.isolated.WLASLDataset
-            split_file: /home/gokulnc/data-disk/datasets/American/WLASL2000/splits/asl2000.json
-            root_dir: /home/gokulnc/data-disk/datasets/American/WLASL2000/poses_pickle
+            split_file: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/openhands/datasets/assets/wlasl_metadata/splits/asl2000.json
+            root_dir: C:/Users/eliza/Desktop/MP_09_openhands/OpenHands/data/wlasl_poses_pickle
             splits: "test"
             modality: "pose"
 
@@ -50,7 +50,7 @@ data:
             _target_: torch.utils.data.DataLoader
             batch_size: 64
             shuffle: false
-            num_workers: 3
+            num_workers: 0
             pin_memory: true
             drop_last: false
 
@@ -82,9 +82,9 @@ optim:
             T_max: 10
 
 trainer:
-    gpus: 1
-    max_epochs: 1000
-    # resume_from_checkpoint: "/home/gokulnc/SLR/experiments/include/lstm/epoch=210-step=45575.ckpt"
+    gpus: 0            # CPU-only; set to 1 only if nvidia-smi shows an NVIDIA GPU and torch is a CUDA build
+    max_epochs: 2      # smoke test; raise (e.g. 100+) for a real run
+    # resume_from_checkpoint: "experiments/wlasl/lstm/<checkpoint>.ckpt"
 
 exp_manager:
     create_tensorboard_logger: true

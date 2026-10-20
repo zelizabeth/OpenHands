@@ -5,3 +5,12 @@ default/
 dist/
 *.egg-info/
 *.zip
+.env
+.venv
+
+data/
+logs/
+experiments/
+slr_experiments/
+__pycache__/
+*.ckpt
