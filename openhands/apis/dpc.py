@@ -41,7 +41,7 @@ def process_output(mask):
 
 def collate_without_none(batch, dataset):
     """
-    Utility to collate the batch removing ``None`` values if any. 
+    Utility to collate the batch removing ``None`` values if any.
     ``None`` values will be replaced by choosing random item from the dataset.
     """
     len_batch = len(batch)  # original batch length
@@ -71,10 +71,10 @@ class PretrainingModelDPC(pl.LightningModule):
         super().__init__()
         self.cfg = cfg
         self.model = DPC_RNN_Pretrainer(**cfg.model)
-        
+
         if "pretrained" in self.cfg:
             self.model = load_weights_from_pretrained(self.model, self.cfg.pretrained)
-        
+
         if create_model_only:
             return None
 
@@ -83,7 +83,7 @@ class PretrainingModelDPC(pl.LightningModule):
             self.train_dataset = WindowedDatasetHDF5(**cfg.data.train_dataset)
         else:
             self.train_dataset = WindowedDatasetPickle(**cfg.data.train_dataset)
-        
+
         weights = self.train_dataset.get_weights_for_balanced_sampling()
         self.weighted_sampler = torch.utils.data.sampler.WeightedRandomSampler(
             weights, len(weights)
@@ -172,7 +172,7 @@ class PretrainingModelDPC(pl.LightningModule):
             sampler=self.weighted_sampler,
             collate_fn=partial(collate_without_none, dataset=self.train_dataset),
             drop_last=True,
-            pin_memory=True,
+            pin_memory=torch.cuda.is_available(),  # JSL edit: no pinning on CPU-only machines
         )
 
     def val_dataloader(self):
@@ -181,10 +181,12 @@ class PretrainingModelDPC(pl.LightningModule):
         """
         return torch.utils.data.DataLoader(
             self.valid_dataset,
-            batch_size=self.batch_size,
+            # JSL edit: with drop_last=True a validation set smaller than batch_size gave zero
+            # batches, so valid_loss was never logged and the checkpoint callback crashed.
+            batch_size=min(self.batch_size, len(self.valid_dataset)),
             num_workers=self.num_workers,
             drop_last=True,
-            pin_memory=True,
+            pin_memory=torch.cuda.is_available(),
             collate_fn=partial(collate_without_none, dataset=self.valid_dataset),
         )
 
@@ -205,11 +207,14 @@ class PretrainingModelDPC(pl.LightningModule):
         Method to be called to start the training.
         """
         self.trainer = pl.Trainer(
-            gpus=1,
+            # JSL edit: use the GPU only if there is one (was gpus=1, which fails on CPU-only machines)
+            gpus=1 if torch.cuda.is_available() else 0,
             #precision=16,
             max_epochs=self.max_epochs,
             default_root_dir=self.output_path,
-            logger=pl.loggers.WandbLogger(),
+            # JSL edit: TensorBoard instead of WandbLogger (no Weights & Biases account needed)
+            logger=pl.loggers.TensorBoardLogger(save_dir=str(self.output_path)),
+            log_every_n_steps=5,
             gradient_clip_val=self.hparams.get("gradient_clip_val", 1),
             callbacks=[self.checkpoint_callback],
             resume_from_checkpoint=self.resume_from_checkpoint,

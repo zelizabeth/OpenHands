@@ -1,0 +1,2 @@
+- params.lr=1e-3
+- params.max_epochs=20
